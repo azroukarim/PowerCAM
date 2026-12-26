@@ -70,6 +70,44 @@ sh install.sh --offline /tmp/powercam_v2-icam-arm_py3.tar.gz --no-bouquet
 
 The installer restarts Enigma2 automatically (`init 4` / `init 3`). Open **Plugin Menu** afterwards and PowerCAM will be listed as **PowerCAM — Power ZAP Server**.
 
+## Uninstallation
+
+### One-line uninstall
+
+```sh
+wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/uninstall.sh | sh
+```
+
+### From the repository (cloned)
+
+```sh
+sh uninstall.sh
+```
+
+### Uninstall options
+
+```text
+--purge           Also remove /etc/tuxbox/powercam configuration files
+--keep-bouquet    Keep the Sky DE iCAM bouquet and its bouquets.tv entry
+--no-restart      Do not restart Enigma2 after uninstallation
+--dry-run         Show what would be removed without deleting anything
+-h, --help        Show help
+```
+
+By default the uninstaller stops PowerCAM, removes the plugin menu entry, emulator binary, hash/version files and init/cam scripts, and removes the Sky DE iCAM bouquet. Your `/etc/tuxbox/powercam` configuration (`oscam.server`, etc.) and shared `libcrypto` libraries in `/usr/lib` are preserved. Use `--purge` to also delete the configuration directory.
+
+Example dry run:
+
+```sh
+sh uninstall.sh --dry-run
+```
+
+Example full removal including configuration (use with care):
+
+```sh
+sh uninstall.sh --purge
+```
+
 ## What the installer does
 
 1. Detects CPU architecture and Python major version.
@@ -90,6 +128,7 @@ A temporary backup of the previous plugin and binary is stored under `/tmp/power
 ```text
 PowerCAM/
 ├── install.sh
+├── uninstall.sh
 └── plugin/
     └── usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/
         ├── __init__.py
@@ -128,3 +167,22 @@ sh install.sh
 - لتثبيت دون إعادة تشغيل: `sh install.sh --no-restart`
 
 بعد انتهاء التثبيت أعد تشغيل الجهاز أو انتظر إعادة تشغيل Enigma2، ثم ستجد **PowerCAM** في قائمة البلوجينات.
+
+### الحذف وإزالة التثبيت
+
+```sh
+wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/uninstall.sh | sh
+```
+
+أو من داخل مجلد المستودع:
+
+```sh
+sh uninstall.sh
+```
+
+- يحذف البلوجين والمحاكي وسكربتات التشغيل وقائمة Sky DE iCAM.
+- يحافظ على إعداداتك في `/etc/tuxbox/powercam` (مثل `oscam.server`) ومكتبات `libcrypto` المشتركة.
+- لحذف الإعدادات أيضاً: `sh uninstall.sh --purge`
+- لمعاينة ما سيتم حذفه دون تغيير شيء: `sh uninstall.sh --dry-run`
+- للإبقاء على القائمة: `sh uninstall.sh --keep-bouquet`
+- دون إعادة تشغيل: `sh uninstall.sh --no-restart`
