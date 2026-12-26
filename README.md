@@ -28,11 +28,23 @@ The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. On mo
 sh install.sh
 ```
 
-### One-line install (once this repository is published on GitHub)
+### One-line install
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
 ```
+
+### Offline universal bundle (all architectures)
+
+Download `PowerCAM-universal.tar.gz` from the [latest release](https://github.com/azroukarim/PowerCAM/releases/latest), copy it to the receiver and run:
+
+```sh
+tar -xzf PowerCAM-universal.tar.gz
+cd PowerCAM
+sh install.sh
+```
+
+The bundle contains the official binary archives for all supported targets, so no binary download is needed.
 
 ### Options
 
@@ -95,15 +107,17 @@ PowerCAM/
 
 ## التثبيت بالعربية
 
-بعد نشر المستودع على GitHub:
+### التثبيت بأمر واحد
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
 ```
 
-أو من داخل مجلد المستودع:
+أو من داخل مجلد المستودع بعد فك الضغط:
 
 ```sh
+tar -xzf PowerCAM-universal.tar.gz
+cd PowerCAM
 sh install.sh
 ```
 
