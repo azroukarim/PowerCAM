@@ -1,0 +1,116 @@
+# PowerCAM Universal for Enigma2
+
+A universal, resolution-aware port of the **PowerCAM 1.x** Enigma2 plugin that works on **all receiver architectures** and on both **Python 2 and Python 3** images.
+
+The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. On modern Python 3 images (OpenATV 7/8, OpenPLi 9+, EGAMI, etc.) that bytecode is ignored or rejected, so the plugin disappears from the plugin menu. This repository replaces it with portable Python source and a universal installer.
+
+## Features
+
+- Works on **Python 2.7 and Python 3** Enigma2 images.
+- Removes stale `.pyc`/`.pyo` files that hide the plugin after an image upgrade.
+- Auto-detects the receiver architecture:
+  - `arm` — ARMv7 32-bit (Vu+ Duo 4K SE, Solo 4K, Uno 4K, Zero 4K, etc.)
+  - `arm64` — AArch64 / ARM64
+  - `mipsel` — MIPS little-endian
+  - `mipseloe2` — MIPSEL OE 2.0 / DreamOS
+  - `sh4` — STMicroelectronics SH4
+- Downloads the matching official PowerCAM binary package (`files.powercam.me`) automatically.
+- Self-scaling UI: window and font sizes adapt to the box's real desktop resolution (576p, 720p, 1080p, 2160p).
+- Shows the receiver's STB ID (MAC address) with the link to `https://powercam.me`.
+- Preserves existing `/etc/tuxbox/powercam` configuration and existing bouquets.
+- Idempotent installer: never duplicates the Sky DE iCAM bouquet entry.
+
+## Installation
+
+### From the repository (cloned)
+
+```sh
+sh install.sh
+```
+
+### One-line install (once this repository is published on GitHub)
+
+```sh
+wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
+```
+
+### Options
+
+```text
+--arch TARGET     Force target: arm | arm64 | mipsel | mipseloe2 | sh4
+--offline FILE    Use a local official powercam_v2-icam-*_py3.tar.gz archive
+--no-restart      Do not restart Enigma2 after installation
+--no-bouquet      Do not install/register the Sky DE iCAM bouquet
+-h, --help        Show help
+```
+
+Example for a MIPS OE 2.0 box:
+
+```sh
+sh install.sh --arch mipseloe2
+```
+
+Example fully offline (copy the repo and the official archive to the box):
+
+```sh
+sh install.sh --offline /tmp/powercam_v2-icam-arm_py3.tar.gz --no-bouquet
+```
+
+The installer restarts Enigma2 automatically (`init 4` / `init 3`). Open **Plugin Menu** afterwards and PowerCAM will be listed as **PowerCAM — Power ZAP Server**.
+
+## What the installer does
+
+1. Detects CPU architecture and Python major version.
+2. Downloads the official binary package for the detected target (or reuses `vendor/` / `--offline`).
+3. Installs the architecture-specific `powercam` binary, `powercam_hash`, `powercam_ver.conf` and matching `libcrypto.so.*` into `/usr/lib`.
+4. Installs the init/cam scripts:
+   - `/etc/init.d/softcam.PowerCAM`
+   - `/usr/camscript/Ncam_PowerCAM.sh`
+   - `/usr/script/PowerCAM_cam.sh`
+5. Installs the Sky DE iCAM bouquet only if missing, and registers it in `/etc/enigma2/bouquets.tv` only once.
+6. Replaces the old Python 2 plugin in `/usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/` with the universal `plugin.py` source and removes stale bytecode.
+7. Restarts Enigma2.
+
+A temporary backup of the previous plugin and binary is stored under `/tmp/powercam-backup-*`.
+
+## Repository layout
+
+```text
+PowerCAM/
+├── install.sh
+└── plugin/
+    └── usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/
+        ├── __init__.py
+        ├── plugin.py       # universal Python 2/3 UI, adaptive resolution
+        ├── keymap.xml
+        └── powercam.png
+```
+
+## Notes
+
+- The PowerCAM binary itself is closed-source and remains the property of its authors (PowerCAM / X0X). It is downloaded from the official server (`files.powercam.me`); only the universal plugin UI and installer live in this repository.
+- A PowerCAM subscription/renewal is still handled by `https://powercam.me`.
+- Tested on a Vu+ Duo 4K SE running OpenATV 8.1 (Python 3.14).
+- Use at your own risk.
+
+## التثبيت بالعربية
+
+بعد نشر المستودع على GitHub:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
+```
+
+أو من داخل مجلد المستودع:
+
+```sh
+sh install.sh
+```
+
+- يدعم المعالج تلقائياً: `arm` و `arm64` و `mipsel` و `mipseloe2` و `sh4`.
+- يعمل مع صور Python 2 و Python 3.
+- لتحديد المعالج يدوياً: `sh install.sh --arch arm`
+- لتخطي قائمة Sky DE: `sh install.sh --no-bouquet`
+- لتثبيت دون إعادة تشغيل: `sh install.sh --no-restart`
+
+بعد انتهاء التثبيت أعد تشغيل الجهاز أو انتظر إعادة تشغيل Enigma2، ثم ستجد **PowerCAM** في قائمة البلوجينات.
