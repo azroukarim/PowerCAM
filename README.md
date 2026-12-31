@@ -137,7 +137,6 @@ PowerCAM/
 └── plugin/
     └── usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/
         ├── __init__.py
-        ├── plugin.py      # maintained source/reference
         ├── plugin.pyc     # compiled plugin installed by install.sh
         ├── keymap.xml
         └── powercam.png
