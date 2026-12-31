@@ -303,6 +303,20 @@ for _f in __init__.py plugin.py keymap.xml powercam.png; do
 	chmod 644 "$PLUGIN_DST/$_f"
 done
 
+# Compile plugin.py into version-matched bytecode on this receiver and remove
+# the source file so only plugin.pyc remains on disk.
+if [ -n "$PYBIN" ]; then
+	if "$PYBIN" -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' \
+		"$PLUGIN_DST/plugin.py" "$PLUGIN_DST/plugin.pyc" 2>/dev/null && [ -s "$PLUGIN_DST/plugin.pyc" ]; then
+		chmod 644 "$PLUGIN_DST/plugin.pyc"
+		rm -f "$PLUGIN_DST/plugin.py"
+		rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
+		say "Compiled plugin.py -> plugin.pyc (Python $PY_VER) and removed plugin.py."
+	else
+		say "Warning: could not compile plugin.py; keeping plugin.py source file."
+	fi
+fi
+
 sync
 say "PowerCAM installed successfully."
 say "  Target: $TARGET, Python: $PY_VER"
