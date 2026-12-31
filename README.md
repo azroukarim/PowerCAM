@@ -32,7 +32,7 @@ sh install.sh
 ### One-line install
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
+wget -qO- "https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh?cb=$(date +%s)" | sh
 ```
 
 ### Offline universal bundle (all architectures)
@@ -156,7 +156,7 @@ PowerCAM/
 ### التثبيت بأمر واحد
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
+wget -qO- "https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh?cb=$(date +%s)" | sh
 ```
 
 أو من داخل مجلد المستودع بعد فك الضغط:

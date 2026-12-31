@@ -90,12 +90,21 @@ done
 fetch() {
 	_url="$1"
 	_out="$2"
+	_fetch_url="$_url"
+	# raw.githubusercontent.com can briefly serve an older object from an
+	# intermediate cache after a commit. Add a changing query only for GitHub
+	# raw files; the official binary URL must remain untouched.
+	case "$_fetch_url" in
+		https://raw.githubusercontent.com/*)
+			_fetch_url="${_fetch_url}?cb=$(date +%s 2>/dev/null || echo 1)"
+			;;
+	esac
 	if command -v wget >/dev/null 2>&1; then
-		wget -q -T 30 -O "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
-		wget --no-check-certificate -q -T 30 -O "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		wget -q -T 30 -O "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		wget --no-check-certificate -q -T 30 -O "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
 	fi
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --connect-timeout 30 -o "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		curl -fsSL --connect-timeout 30 -o "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
 	fi
 	return 1
 }
