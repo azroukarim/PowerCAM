@@ -14,7 +14,7 @@
 
 set -u
 
-REPO_RAW="${POWERCAM_REPO_RAW:-https://raw.githubusercontent.com/azroukarim/PowerCAM/main}"
+REPO_RAW="${POWERCAM_REPO_RAW:-https://raw.githubusercontent.com/azroukarim/PowerCAM/restore-v1.0.1}"
 FILES_BASE="${POWERCAM_FILES_BASE:-http://files.powercam.me}"
 PLUGIN_REL="usr/lib/enigma2/python/Plugins/Extensions/PowerCAM"
 PLUGIN_DST="/$PLUGIN_REL"
