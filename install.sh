@@ -1,6 +1,6 @@
 #!/bin/sh
 # PowerCAM Universal Installer for Enigma2
-# Supports Python 2 and Python 3 images on arm, arm64, mipsel, mipseloe2 and sh4.
+# Installs the tested compiled plugin.pyc on Python 3 Enigma2 images.
 #
 # One-line install (after this repository is published):
 #   wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
@@ -30,7 +30,7 @@ die() { echo "[PowerCAM] ERROR: $*" >&2; exit 1; }
 
 usage() {
 	cat <<'EOF'
-PowerCAM Universal Installer for Enigma2 (Python 2 & Python 3)
+PowerCAM Installer for Enigma2 (compiled plugin.pyc)
 
 Usage:
   sh install.sh [options]
@@ -169,24 +169,24 @@ say "Detected CPU: $(uname -m 2>/dev/null || echo unknown) -> target: $TARGET"
 say "Detected Python: $PY_VER${PYBIN:+ ($PYBIN)}"
 
 # ---------------------------------------------------------------------------
-# 1. Obtain the universal plugin sources (local checkout or GitHub raw)
+# 1. Obtain the compiled plugin (local checkout or GitHub raw)
 # ---------------------------------------------------------------------------
 SRC_PLUGIN=""
-if [ -f "$SELF_DIR/plugin/$PLUGIN_REL/plugin.py" ]; then
+if [ -f "$SELF_DIR/plugin/$PLUGIN_REL/plugin.pyc" ]; then
 	SRC_PLUGIN="$SELF_DIR/plugin/$PLUGIN_REL"
-	say "Using local plugin sources."
+	say "Using local compiled plugin."
 else
 	SRC_PLUGIN="$TMP_DIR/plugin/$PLUGIN_REL"
 	mkdir -p "$SRC_PLUGIN" || die "cannot create plugin temp directory"
-	say "Downloading plugin sources from GitHub..."
-	for _f in __init__.py plugin.py keymap.xml powercam.png; do
+	say "Downloading compiled plugin from GitHub..."
+	for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
 		fetch "$REPO_RAW/plugin/$PLUGIN_REL/$_f" "$SRC_PLUGIN/$_f" || \
 			die "failed to download $_f (set POWERCAM_REPO_RAW or run from a cloned repository)"
 	done
 fi
 
-for _f in __init__.py plugin.py keymap.xml powercam.png; do
-	[ -s "$SRC_PLUGIN/$_f" ] || die "missing plugin source file: $_f"
+for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
+	[ -s "$SRC_PLUGIN/$_f" ] || die "missing compiled plugin file: $_f"
 done
 
 # ---------------------------------------------------------------------------
@@ -309,15 +309,16 @@ if [ "$NO_BOUQUET" = "0" ] && [ -f "$PKG/etc/enigma2/userbouquet.SkyDE_ICAM.tv" 
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Install universal plugin sources (Python 2 & Python 3 compatible)
+# 6. Install the compiled Python plugin
 # ---------------------------------------------------------------------------
-# Remove stale bytecode: an old plugin.pyc (e.g. Python 2 bytecode) can hide
-# plugin.py on newer Python 3 images, which is why the menu entry disappears.
+# Install only the repository's Python 3 bytecode. Do not leave plugin.py
+# beside it: Python would prefer the source file and the requested pyc-only
+# installation would not be deterministic.
 rm -f "$PLUGIN_DST/__init__.pyc" "$PLUGIN_DST/__init__.pyo" \
-	"$PLUGIN_DST/plugin.pyc" "$PLUGIN_DST/plugin.pyo" 2>/dev/null || true
+	"$PLUGIN_DST/plugin.py" "$PLUGIN_DST/plugin.pyc" "$PLUGIN_DST/plugin.pyo" 2>/dev/null || true
 rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
 
-for _f in __init__.py plugin.py keymap.xml powercam.png; do
+for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
 	cp -f "$SRC_PLUGIN/$_f" "$PLUGIN_DST/$_f" || die "failed to install plugin file: $_f"
 	chmod 644 "$PLUGIN_DST/$_f"
 done

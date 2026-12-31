@@ -1,13 +1,13 @@
 # PowerCAM Universal for Enigma2
 
-A universal, resolution-aware port of the **PowerCAM 1.x** Enigma2 plugin that works on **all receiver architectures** and on both **Python 2 and Python 3** images.
+A resolution-aware **PowerCAM 1.x** Enigma2 plugin distributed as compiled Python 3 bytecode (`plugin.pyc`) for deterministic loading on the target image.
 
-The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. On modern Python 3 images (OpenATV 7/8, OpenPLi 9+, EGAMI, etc.) that bytecode is ignored or rejected, so the plugin disappears from the plugin menu. This repository replaces it with portable Python source and a universal installer.
+The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. This repository provides a Python 3 `plugin.pyc` and an installer that installs the compiled plugin directly, without leaving a conflicting `plugin.py` beside it.
 
 ## Features
 
-- Works on **Python 2.7 and Python 3** Enigma2 images.
-- Removes stale `.pyc`/`.pyo` files that hide the plugin after an image upgrade.
+- Uses the repository's tested Python 3 `plugin.pyc`.
+- Removes stale source/bytecode files before installation.
 - Auto-detects the receiver architecture:
   - `arm` — ARMv7 32-bit (Vu+ Duo 4K SE, Solo 4K, Uno 4K, Zero 4K, etc.)
   - `arm64` — AArch64 / ARM64
@@ -16,7 +16,7 @@ The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. On mo
   - `sh4` — STMicroelectronics SH4
 - Downloads the matching official PowerCAM binary package (`files.powercam.me`) automatically.
 - Installs a hardened init/cam script instead of the vendor copy: starts PowerCAM immediately in its own session (`setsid`), clears `LD_PRELOAD`/`HDS_CAM_ZAVOR` (HD Satelit `hds-cam-tranzitie`), closes stdio and ignores duplicate starts. This fixes PowerCAM being killed at boot by `HdsModuleAcces` on HD Satelit 0.8.x.
-- Self-scaling UI: window and font sizes adapt to the box's real desktop resolution (576p, 720p, 1080p, 2160p).
+- Self-scaling UI: window and font sizes adapt to the box's real desktop resolution (576p, 720p, 1080p, 2160p), with a skin-independent visible header.
 - Shows the receiver's STB ID (MAC address), PowerCAM subscription expiry date (with days left) and the link to `https://powercam.me`.
 - Preserves existing `/etc/tuxbox/powercam` configuration and existing bouquets.
 - Idempotent installer: never duplicates the Sky DE iCAM bouquet entry.
@@ -121,7 +121,7 @@ sh uninstall.sh --purge
 
    The vendor copies (blocking ping loop, OSD `wget` notifications, inherited `LD_PRELOAD`) are replaced.
 5. Installs the Sky DE iCAM bouquet only if missing, and registers it in `/etc/enigma2/bouquets.tv` only once.
-6. Replaces the old Python 2 plugin in `/usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/` with the universal `plugin.py` source and removes stale bytecode.
+6. Installs the repository's compiled Python 3 `plugin.pyc` in `/usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/` and removes stale source/bytecode files.
 7. Restarts Enigma2.
 
 A temporary backup of the previous plugin and binary is stored under `/tmp/powercam-backup-*`.
@@ -137,7 +137,8 @@ PowerCAM/
 └── plugin/
     └── usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/
         ├── __init__.py
-        ├── plugin.py       # universal Python 2/3 UI, adaptive resolution
+        ├── plugin.py      # maintained source/reference
+        ├── plugin.pyc     # compiled plugin installed by install.sh
         ├── keymap.xml
         └── powercam.png
 ```
@@ -167,7 +168,7 @@ sh install.sh
 ```
 
 - يدعم المعالج تلقائياً: `arm` و `arm64` و `mipsel` و `mipseloe2` و `sh4`.
-- يعمل مع صور Python 2 و Python 3.
+- يثبّت البلوجين بصيغة `plugin.pyc` المترجمة لـ Python 3، ولا يعتمد على `plugin.py` أثناء التشغيل.
 - يعرض في نافذة البلوجين: معرّف الجهاز (STB ID)، تاريخ انتهاء اشتراك PowerCAM مع عدد الأيام المتبقية، ورابط التجديد `https://powercam.me`.
 - يثبّت سكربت تشغيل محسّناً بدل نسخة PowerCAM الرسمية: يشغّل PowerCAM فوراً في جلسة مستقلة (`setsid`)، ويلغي `LD_PRELOAD` و`HDS_CAM_ZAVOR` الخاصين بـ HD Satelit، فلا يتوقف عند الإقلاع ولا يقتله `HdsModuleAcces`.
 - لتحديد المعالج يدوياً: `sh install.sh --arch arm`
