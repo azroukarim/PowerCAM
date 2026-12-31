@@ -98,13 +98,26 @@ def _build_skin():
     margin_x = max(10, int(desktop_w * 0.022))
     margin_y = max(8, int(desktop_h * 0.03))
     text_w = max(200, win_w - (2 * margin_x))
-    text_h = max(140, win_h - (2 * margin_y))
     font_size = max(16, int(desktop_h * 0.048))
+    header_font = max(18, int(desktop_h * 0.056))
+    header_h = max(44, int(desktop_h * 0.085))
+    gap = max(4, int(desktop_h * 0.012))
+    body_y = margin_y + header_h + gap
+    body_h = max(120, win_h - margin_y - body_y)
 
+    # Draw the title with our own Label instead of the screen "title"
+    # attribute. Some skins (e.g. OpenATV/Metrix) render the attribute with
+    # a style that clips the text, while an explicit widget looks the same
+    # on every image.
     return """
-        <screen position="center,center" size="%d,%d" title="PowerCAM">
-            <widget name="mac" position="%d,%d" size="%d,%d" font="Regular;%d" zPosition="1" halign="center" valign="center"/>
-        </screen>""" % (win_w, win_h, margin_x, margin_y, text_w, text_h, font_size)
+        <screen position="center,center" size="%d,%d">
+            <widget name="header" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
+            <widget name="mac" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
+        </screen>""" % (
+        win_w, win_h,
+        margin_x, margin_y, text_w, header_h, header_font,
+        margin_x, body_y, text_w, body_h, font_size,
+    )
 
 
 class ActivEScreenMain(Screen):
@@ -112,6 +125,7 @@ class ActivEScreenMain(Screen):
         self.skin = _build_skin()
         Screen.__init__(self, session)
 
+        self["header"] = Label("PowerCAM")
         self["mac"] = Label()
         mac_address = self.get_mac_address()
         expire_date, file_mac = _read_expire_info()
