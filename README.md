@@ -17,7 +17,7 @@ The official PowerCAM packages only ship a Python 2 compiled `plugin.pyc`. On mo
 - Downloads the matching official PowerCAM binary package (`files.powercam.me`) automatically.
 - Installs a hardened init/cam script instead of the vendor copy: starts PowerCAM immediately in its own session (`setsid`), clears `LD_PRELOAD`/`HDS_CAM_ZAVOR` (HD Satelit `hds-cam-tranzitie`), closes stdio and ignores duplicate starts. This fixes PowerCAM being killed at boot by `HdsModuleAcces` on HD Satelit 0.8.x.
 - Self-scaling UI: window and font sizes adapt to the box's real desktop resolution (576p, 720p, 1080p, 2160p).
-- Shows the receiver's STB ID (MAC address) with the link to `https://powercam.me`.
+- Shows the receiver's STB ID (MAC address), PowerCAM subscription expiry date (with days left) and the link to `https://powercam.me`.
 - Preserves existing `/etc/tuxbox/powercam` configuration and existing bouquets.
 - Idempotent installer: never duplicates the Sky DE iCAM bouquet entry.
 
@@ -168,6 +168,7 @@ sh install.sh
 
 - يدعم المعالج تلقائياً: `arm` و `arm64` و `mipsel` و `mipseloe2` و `sh4`.
 - يعمل مع صور Python 2 و Python 3.
+- يعرض في نافذة البلوجين: معرّف الجهاز (STB ID)، تاريخ انتهاء اشتراك PowerCAM مع عدد الأيام المتبقية، ورابط التجديد `https://powercam.me`.
 - يثبّت سكربت تشغيل محسّناً بدل نسخة PowerCAM الرسمية: يشغّل PowerCAM فوراً في جلسة مستقلة (`setsid`)، ويلغي `LD_PRELOAD` و`HDS_CAM_ZAVOR` الخاصين بـ HD Satelit، فلا يتوقف عند الإقلاع ولا يقتله `HdsModuleAcces`.
 - لتحديد المعالج يدوياً: `sh install.sh --arch arm`
 - لتخطي قائمة Sky DE: `sh install.sh --no-bouquet`

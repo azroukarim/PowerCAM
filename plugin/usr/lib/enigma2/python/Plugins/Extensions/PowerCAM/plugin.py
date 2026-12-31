@@ -4,12 +4,74 @@
 # The UI scales itself to the desktop resolution of any Enigma2 receiver.
 
 import os
+import re
 import subprocess
 
 from Plugins.Plugin import PluginDescriptor
 from Screens.Screen import Screen
 from Components.Label import Label
 from Components.ActionMap import ActionMap
+
+EXPIRE_FILE = "/tmp/expire_date.txt"
+
+
+def _read_expire_info(path=EXPIRE_FILE):
+    """Read the PowerCAM status file written by the binary at startup.
+
+    Example: PowerCAM_Server_Expire_in:04-11-2028-Your_MAC_ID_is:001DEC176994-...
+    Returns (expire_date, mac), or empty strings when the file is unavailable.
+    """
+    try:
+        with open(path, "r") as f:
+            data = f.read()
+    except Exception:
+        return "", ""
+    expire_date = ""
+    match = re.search(r"Expire_in\s*:\s*([0-9]{2,4}[-/.][0-9]{1,2}[-/.][0-9]{2,4})", data)
+    if match:
+        expire_date = match.group(1).strip()
+    mac = ""
+    match = re.search(r"MAC_ID_is\s*:\s*([0-9A-Fa-f:]{6,17})", data)
+    if match:
+        mac = match.group(1).replace(":", "").lower()
+    return expire_date, mac
+
+
+def _parse_expire_date(value):
+    try:
+        parts = re.split(r"[-/.]", value.strip())
+        if len(parts) != 3:
+            return None
+        if len(parts[0]) == 4:
+            year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+        else:
+            day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
+            if year < 100:
+                year += 2000
+        import datetime
+        return datetime.date(year, month, day)
+    except Exception:
+        return None
+
+
+def _expiry_text(expire_date):
+    if not expire_date:
+        return "Subscription Expires: Unknown"
+    text = "Subscription Expires: %s" % expire_date
+    expiry = _parse_expire_date(expire_date)
+    if expiry is not None:
+        try:
+            import datetime
+            days = (expiry - datetime.date.today()).days
+            if days > 0:
+                text += " (%d days left)" % days
+            elif days == 0:
+                text += " (expires today)"
+            else:
+                text += " (expired %d days ago)" % (-days)
+        except Exception:
+            pass
+    return text
 
 
 def _get_desktop_size():
@@ -52,8 +114,12 @@ class ActivEScreenMain(Screen):
 
         self["mac"] = Label()
         mac_address = self.get_mac_address()
+        expire_date, file_mac = _read_expire_info()
+        if file_mac:
+            mac_address = file_mac
         self["mac"].setText(
-            "Your STB ID: %s\n\nVisit https://powercam.me to renew your PowerCAM Server" % mac_address
+            "Your STB ID: %s\n\n%s\n\nVisit https://powercam.me to renew your PowerCAM Server"
+            % (mac_address, _expiry_text(expire_date))
         )
         self["actions"] = ActionMap(["PowerCAMAction"], {
             "green": self.green,
