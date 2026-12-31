@@ -9,70 +9,62 @@ import subprocess
 
 from Plugins.Plugin import PluginDescriptor
 from Screens.Screen import Screen
+from Screens.MessageBox import MessageBox
+from Screens.Console import Console
+from Screens.Standby import TryQuitMainloop
 from Components.Label import Label
 from Components.ActionMap import ActionMap
-from enigma import getDesktop
+
 
 EXPIRE_FILE = "/tmp/expire_date.txt"
+OP_OK_FLAG = "/tmp/powercam_op_ok"
+REPO_RAW = "https://raw.githubusercontent.com/azroukarim/PowerCAM/main"
+INFO_TEXT = "Visit https://powercam.me to renew your PowerCAM Server"
 
 
 def _read_expire_info(path=EXPIRE_FILE):
     """Read the PowerCAM status file written by the binary at startup.
 
-    Example: PowerCAM_Server_Expire_in:04-11-2028-Your_MAC_ID_is:001DEC176994-...
-    Returns (expire_date, mac), or empty strings when the file is unavailable.
+    Example:
+        PowerCAM_Server_Expire_in:04-11-2028-Your_MAC_ID_is:001DEC176994-...
+    Returns (expire_date, mac), or empty strings when unavailable.
     """
     try:
         with open(path, "r") as f:
             data = f.read()
     except Exception:
         return "", ""
+
     expire_date = ""
-    match = re.search(r"Expire_in\s*:\s*([0-9]{2,4}[-/.][0-9]{1,2}[-/.][0-9]{2,4})", data)
+    match = re.search(
+        r"Expire_in\s*:\s*([0-9]{2,4}[-/.][0-9]{1,2}[-/.][0-9]{2,4})", data
+    )
     if match:
         expire_date = match.group(1).strip()
+
     mac = ""
     match = re.search(r"MAC_ID_is\s*:\s*([0-9A-Fa-f:]{6,17})", data)
     if match:
-        mac = match.group(1).replace(":", "").lower()
+        mac = match.group(1).replace(":", "").upper()
+
     return expire_date, mac
 
 
-def _parse_expire_date(value):
-    try:
-        parts = re.split(r"[-/.]", value.strip())
-        if len(parts) != 3:
-            return None
-        if len(parts[0]) == 4:
-            year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
-        else:
-            day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
-            if year < 100:
-                year += 2000
-        import datetime
-        return datetime.date(year, month, day)
-    except Exception:
-        return None
-
-
-def _expiry_text(expire_date):
-    if not expire_date:
-        return "Subscription Expires: Unknown"
-    text = "Subscription Expires: %s" % expire_date
-    expiry = _parse_expire_date(expire_date)
-    if expiry is not None:
-        try:
-            import datetime
-            days = (expiry - datetime.date.today()).days
-            if days > 0:
-                text += " (%d days left)" % days
-            elif days == 0:
-                text += " (expires today)"
-            else:
-                text += " (expired %d days ago)" % (-days)
-        except Exception:
-            pass
-    return text
+def _build_remote_script_cmd(script_name, tmp_name):
+    return (
+        'rm -f "%s"; '
+        'URL="%s/%s?t=$(date +%%s)"; '
+        'TMP="/tmp/%s"; '
+        'rm -f "$TMP"; '
+        'if command -v wget >/dev/null 2>&1; then '
+        'wget -q -T 30 -O "$TMP" "$URL" || wget --no-check-certificate -q -T 30 -O "$TMP" "$URL"; '
+        'elif command -v curl >/dev/null 2>&1; then '
+        'curl -fsSL --connect-timeout 30 -o "$TMP" "$URL"; '
+        'fi && [ -s "$TMP" ] && POWERCAM_REPO_RAW="%s" sh "$TMP" --no-restart; '
+        'RC=$?; rm -f "$TMP"; '
+        'if [ "$RC" = "0" ]; then touch "%s"; echo ""; echo "Done. Close this window to restart Enigma2."; fi; '
+        'exit $RC'
+    ) % (OP_OK_FLAG, REPO_RAW, script_name, tmp_name, REPO_RAW, OP_OK_FLAG)
 
 
 def _get_desktop_size():
@@ -92,36 +84,53 @@ def _get_desktop_size():
 def _build_skin():
     desktop_w, desktop_h = _get_desktop_size()
 
-    # Scale the window and font to the box's actual UI resolution so the
-    # plugin looks right on 576p, 720p, 1080p and 2160p desktops alike.
-    win_w = max(320, int(desktop_w * 0.76))
-    win_h = max(240, int(desktop_h * 0.70))
-    margin_x = max(10, int(desktop_w * 0.022))
-    margin_y = max(8, int(desktop_h * 0.03))
-    text_w = max(200, win_w - (2 * margin_x))
-    header_h = max(44, int(desktop_h * 0.085))
-    gap = max(4, int(desktop_h * 0.012))
-    body_y = margin_y + header_h + gap
-    body_h = max(120, win_h - margin_y - body_y)
+    # Scale the window, fonts and buttons to the box's actual UI resolution
+    # so the plugin looks balanced on 576p, 720p, 1080p and 2160p desktops.
+    win_w = max(420, int(desktop_w * 0.66))
+    win_h = max(280, int(desktop_h * 0.56))
+    margin_x = max(16, int(win_w * 0.045))
+    margin_y = max(12, int(win_h * 0.055))
+    inner_w = max(240, win_w - (2 * margin_x))
 
-    # Draw the title with our own Label instead of the screen "title" attribute.
-    # Some skins (e.g. OpenATV/Metrix) render the attribute with
-    # a style that clips the text, while an explicit widget looks the same
-    # on every image.
+    header_h = max(40, int(win_h * 0.14))
+    header_font = max(20, int(desktop_h * 0.044))
+    sep_h = max(2, int(desktop_h * 0.0025))
+
+    btn_h = max(36, int(win_h * 0.145))
+    btn_font = max(15, int(desktop_h * 0.028))
+    btn_gap = max(12, int(inner_w * 0.035))
+    btn_w = max(90, int((inner_w - (2 * btn_gap)) / 3))
+    btn_y = win_h - margin_y - btn_h
+
+    btn_x_green = margin_x
+    btn_x_blue = margin_x + btn_w + btn_gap
+    btn_x_info = margin_x + (2 * (btn_w + btn_gap))
+
+    sep_top_y = margin_y + header_h + max(4, int(win_h * 0.015))
+    sep_bot_y = btn_y - max(10, int(win_h * 0.035))
+
+    body_y = sep_top_y + sep_h + max(8, int(win_h * 0.03))
+    body_h = max(80, sep_bot_y - body_y - max(8, int(win_h * 0.03)))
+    body_font = max(16, int(desktop_h * 0.036))
+
     return """
-        <screen position="center,center" size="%d,%d">
-            <widget name="header" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
-            <widget name="mac" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
-            <widget name="info_btn" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
-            <widget name="reinstall_btn" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
-            <widget name="uninstall_btn" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" valign="center" zPosition="1"/>
+        <screen position="center,center" size="%d,%d" title="" flags="wfNoBorder" backgroundColor="#161b26">
+            <widget name="header" position="%d,%d" size="%d,%d" font="Regular;%d" foregroundColor="#ffffff" transparent="1" halign="center" valign="center" zPosition="2"/>
+            <eLabel position="%d,%d" size="%d,%d" backgroundColor="#2d3748" zPosition="1"/>
+            <widget name="mac" position="%d,%d" size="%d,%d" font="Regular;%d" foregroundColor="#f1f5f9" transparent="1" halign="center" valign="center" zPosition="2"/>
+            <eLabel position="%d,%d" size="%d,%d" backgroundColor="#2d3748" zPosition="1"/>
+            <widget name="btn_green" position="%d,%d" size="%d,%d" font="Regular;%d" foregroundColor="#ffffff" backgroundColor="#1e8449" halign="center" valign="center" zPosition="2"/>
+            <widget name="btn_blue" position="%d,%d" size="%d,%d" font="Regular;%d" foregroundColor="#ffffff" backgroundColor="#1a65c1" halign="center" valign="center" zPosition="2"/>
+            <widget name="btn_info" position="%d,%d" size="%d,%d" font="Regular;%d" foregroundColor="#111827" backgroundColor="#eab308" halign="center" valign="center" zPosition="2"/>
         </screen>""" % (
         win_w, win_h,
-        margin_x, margin_y, text_w, header_h, header_font,
-        margin_x, body_y, text_w, body_h, font_size,
-        margin_x, body_y + body_h + gap, 100, font_size,
-        margin_x, body_y + (body_h + gap) * 2, 120, font_size,
-        margin_x, body_y + (body_h + gap) * 3, 140, font_size,
+        margin_x, margin_y, inner_w, header_h, header_font,
+        margin_x, sep_top_y, inner_w, sep_h,
+        margin_x, body_y, inner_w, body_h, body_font,
+        margin_x, sep_bot_y, inner_w, sep_h,
+        btn_x_green, btn_y, btn_w, btn_h, btn_font,
+        btn_x_blue, btn_y, btn_w, btn_h, btn_font,
+        btn_x_info, btn_y, btn_w, btn_h, btn_font,
     )
 
 
@@ -131,72 +140,31 @@ class ActivEScreenMain(Screen):
         Screen.__init__(self, session)
 
         self["header"] = Label("PowerCAM")
-        mac_address = self.get_mac_address()
-        expire_date, file_mac = _read_expire_info()
-        if file_mac:
-            mac_address = file_mac
-        self["mac"] = Label(
-            "Your STB ID: %s\n\nSubscription: %s\n\nDeveloped by karimSATPRO"
-            % (mac_address, _expiry_text(expire_date))
-        )
+        self["mac"] = Label()
+        self["btn_green"] = Label("Reinstall")
+        self["btn_blue"] = Label("Uninstall")
+        self["btn_info"] = Label("INFO")
 
-        # Buttons
-        self["info_btn"] = Label("Info")
-        self["reinstall_btn"] = Label("Reinstall")
-        self["uninstall_btn"] = Label("Uninstall")
+        self._refresh_info()
 
         self["actions"] = ActionMap(["PowerCAMAction"], {
             "green": self.green,
-            "ok": self.ok,
-            "red": self.red,
             "blue": self.blue,
+            "yellow": self.info,
+            "info": self.info,
+            "red": self.cancel,
+            "ok": self.cancel,
             "cancel": self.cancel,
         }, -1)
 
-    def green(self):
-        # Reinstall plugin
-        import subprocess
-        subprocess.run(["python3", "-m", "pip", "install", "--force-reinstall", "-q",
-                        "https://raw.githubusercontent.com/azroukarim/PowerCAM/main/plugin/usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/plugin.py"],
-                       capture_output=True)
-        self["mac"].setText(
-            "Reinstalling PowerCAM...\n\nYour STB ID: %s\n\nDeveloped by karimSATPRO"
-            % self.get_mac_address()
-        )
-
-    def red(self):
-        # Uninstall plugin
-        import subprocess
-        subprocess.run(["python3", "-m", "pip", "uninstall", "-y", "powercam"],
-                       capture_output=True)
-        self["mac"].setText(
-            "PowerCAM uninstalled.\n\nYour STB ID: %s\n\nDeveloped by karimSATPRO"
-            % self.get_mac_address()
-        )
-
-    def blue(self):
-        # Show info with date
+    def _refresh_info(self):
         expire_date, file_mac = _read_expire_info()
-        mac_addr = file_mac if file_mac else self.get_mac_address()
+        mac_address = file_mac or self.get_mac_address()
+        expiry_value = expire_date if expire_date else "Unknown"
         self["mac"].setText(
-            "Your STB ID: %s\n\n%s\n\nDeveloped by karimSATPRO"
-            % (mac_addr, _expiry_text(expire_date))
+            "Your STB ID: %s\n\nSubscription Expires: %s\n\nDeveloped by karimSATPRO"
+            % (mac_address, expiry_value)
         )
-
-    def cancel(self):
-        self.close()
-
-    def ok(self):
-        self.close()
-
-    def green_action(self):
-        self.green()
-
-    def red_action(self):
-        self.red()
-
-    def blue_action(self):
-        self.blue()
 
     def get_mac_address(self):
         mac_address = ""
@@ -244,8 +212,62 @@ class ActivEScreenMain(Screen):
                 pass
 
         if mac_address:
-            mac_address = mac_address.replace(":", "").lower()
+            mac_address = mac_address.replace(":", "").upper()
         return mac_address or "Unknown"
+
+    def green(self):
+        self.session.openWithCallback(
+            self._confirm_reinstall,
+            MessageBox,
+            "Do you want to reinstall PowerCAM?",
+            MessageBox.TYPE_YESNO,
+        )
+
+    def _confirm_reinstall(self, answer):
+        if answer:
+            cmd = _build_remote_script_cmd("install.sh", "powercam_install.sh")
+            self.session.openWithCallback(
+                self._after_operation,
+                Console,
+                title="Reinstalling PowerCAM...",
+                cmdlist=[cmd],
+            )
+
+    def blue(self):
+        self.session.openWithCallback(
+            self._confirm_uninstall,
+            MessageBox,
+            "Do you want to uninstall PowerCAM?",
+            MessageBox.TYPE_YESNO,
+        )
+
+    def _confirm_uninstall(self, answer):
+        if answer:
+            cmd = _build_remote_script_cmd("uninstall.sh", "powercam_uninstall.sh")
+            self.session.openWithCallback(
+                self._after_operation,
+                Console,
+                title="Uninstalling PowerCAM...",
+                cmdlist=[cmd],
+            )
+
+    def _after_operation(self, *args):
+        if os.path.exists(OP_OK_FLAG):
+            try:
+                os.remove(OP_OK_FLAG)
+            except Exception:
+                pass
+            self.session.open(TryQuitMainloop, 3)
+
+    def info(self):
+        self.session.open(
+            MessageBox,
+            INFO_TEXT,
+            MessageBox.TYPE_INFO,
+        )
+
+    def cancel(self):
+        self.close()
 
 
 def main(session, **kwargs):

@@ -1,6 +1,6 @@
 #!/bin/sh
 # PowerCAM Universal Installer for Enigma2
-# Installs the tested compiled plugin.pyc on Python 3 Enigma2 images.
+# Supports Python 2 and Python 3 images on arm, arm64, mipsel, mipseloe2 and sh4.
 #
 # One-line install (after this repository is published):
 #   wget -qO- https://raw.githubusercontent.com/azroukarim/PowerCAM/main/install.sh | sh
@@ -30,7 +30,7 @@ die() { echo "[PowerCAM] ERROR: $*" >&2; exit 1; }
 
 usage() {
 	cat <<'EOF'
-PowerCAM Installer for Enigma2 (compiled plugin.pyc)
+PowerCAM Universal Installer for Enigma2 (Python 2 & Python 3)
 
 Usage:
   sh install.sh [options]
@@ -90,21 +90,12 @@ done
 fetch() {
 	_url="$1"
 	_out="$2"
-	_fetch_url="$_url"
-	# raw.githubusercontent.com can briefly serve an older object from an
-	# intermediate cache after a commit. Add a changing query only for GitHub
-	# raw files; the official binary URL must remain untouched.
-	case "$_fetch_url" in
-		https://raw.githubusercontent.com/*)
-			_fetch_url="${_fetch_url}?cb=$(date +%s 2>/dev/null || echo 1)"
-			;;
-	esac
 	if command -v wget >/dev/null 2>&1; then
-		wget -q -T 30 -O "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
-		wget --no-check-certificate -q -T 30 -O "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		wget -q -T 30 -O "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		wget --no-check-certificate -q -T 30 -O "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
 	fi
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --connect-timeout 30 -o "$_out" "$_fetch_url" 2>/dev/null && [ -s "$_out" ] && return 0
+		curl -fsSL --connect-timeout 30 -o "$_out" "$_url" 2>/dev/null && [ -s "$_out" ] && return 0
 	fi
 	return 1
 }
@@ -178,40 +169,25 @@ say "Detected CPU: $(uname -m 2>/dev/null || echo unknown) -> target: $TARGET"
 say "Detected Python: $PY_VER${PYBIN:+ ($PYBIN)}"
 
 # ---------------------------------------------------------------------------
-# 1. Obtain the compiled plugin (local checkout or GitHub raw)
+# 1. Obtain the universal plugin sources (local checkout or GitHub raw)
 # ---------------------------------------------------------------------------
 SRC_PLUGIN=""
-if [ -f "$SELF_DIR/plugin/$PLUGIN_REL/plugin.pyc" ]; then
+if [ -f "$SELF_DIR/plugin/$PLUGIN_REL/plugin.py" ]; then
 	SRC_PLUGIN="$SELF_DIR/plugin/$PLUGIN_REL"
-	say "Using local compiled plugin."
+	say "Using local plugin sources."
 else
 	SRC_PLUGIN="$TMP_DIR/plugin/$PLUGIN_REL"
 	mkdir -p "$SRC_PLUGIN" || die "cannot create plugin temp directory"
-	say "Downloading compiled plugin from GitHub..."
-	for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
+	say "Downloading plugin sources from GitHub..."
+	for _f in __init__.py plugin.py keymap.xml powercam.png; do
 		fetch "$REPO_RAW/plugin/$PLUGIN_REL/$_f" "$SRC_PLUGIN/$_f" || \
 			die "failed to download $_f (set POWERCAM_REPO_RAW or run from a cloned repository)"
 	done
 fi
 
-for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
-	[ -s "$SRC_PLUGIN/$_f" ] || die "missing compiled plugin file: $_f"
+for _f in __init__.py plugin.py keymap.xml powercam.png; do
+	[ -s "$SRC_PLUGIN/$_f" ] || die "missing plugin source file: $_f"
 done
-
-# ---------------------------------------------------------------------------
-# 1b. Obtain the hardened init/cam script (repository version, not vendor)
-# ---------------------------------------------------------------------------
-INIT_SCRIPT=""
-if [ -f "$SELF_DIR/files/softcam.PowerCAM" ]; then
-	INIT_SCRIPT="$SELF_DIR/files/softcam.PowerCAM"
-	say "Using local hardened init script."
-else
-	INIT_SCRIPT="$TMP_DIR/softcam.PowerCAM"
-	say "Downloading hardened init script from GitHub..."
-	fetch "$REPO_RAW/files/softcam.PowerCAM" "$INIT_SCRIPT" || \
-		die "failed to download files/softcam.PowerCAM (set POWERCAM_REPO_RAW or run from a cloned repository)"
-fi
-[ -s "$INIT_SCRIPT" ] || die "missing init script source: files/softcam.PowerCAM"
 
 # ---------------------------------------------------------------------------
 # 2. Obtain official architecture binaries (vendor cache or files.powercam.me)
@@ -290,13 +266,9 @@ install_script() {
 		chmod "$_mode" "$_dst"
 	fi
 }
-# Always install the hardened init/cam script. The copies inside the
-# official archive block on ping/OSD wget calls and inherit LD_PRELOAD from
-# HD Satelit's hds-cam-tranzitie, which makes PowerCAM hang before it
-# detaches and get killed by HdsModuleAcces after its startup timeout.
-install_script "$INIT_SCRIPT" /etc/init.d/softcam.PowerCAM 755
-install_script "$INIT_SCRIPT" /usr/camscript/Ncam_PowerCAM.sh 755
-install_script "$INIT_SCRIPT" /usr/script/PowerCAM_cam.sh 755
+install_script "$PKG/etc/init.d/softcam.PowerCAM" /etc/init.d/softcam.PowerCAM 755
+install_script "$PKG/usr/camscript/Ncam_PowerCAM.sh" /usr/camscript/Ncam_PowerCAM.sh 755
+install_script "$PKG/usr/script/PowerCAM_cam.sh" /usr/script/PowerCAM_cam.sh 755
 
 # ---------------------------------------------------------------------------
 # 5. Install bouquet (without clobbering existing user bouquets)
@@ -318,45 +290,32 @@ if [ "$NO_BOUQUET" = "0" ] && [ -f "$PKG/etc/enigma2/userbouquet.SkyDE_ICAM.tv" 
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Install the Python plugin source and compile bytecode
+# 6. Install universal plugin sources (Python 2 & Python 3 compatible)
 # ---------------------------------------------------------------------------
-# Install the repository's Python plugin source (if available). The installer
-# compiles plugin.py to plugin.pyc for deterministic loading. If plugin.py is
-# not available (e.g. removed from the repository), plugin.pyc is installed
-# directly from the repository's compiled bytecode.
+# Remove stale bytecode: an old plugin.pyc (e.g. Python 2 bytecode) can hide
+# plugin.py on newer Python 3 images, which is why the menu entry disappears.
 rm -f "$PLUGIN_DST/__init__.pyc" "$PLUGIN_DST/__init__.pyo" \
 	"$PLUGIN_DST/plugin.pyc" "$PLUGIN_DST/plugin.pyo" 2>/dev/null || true
 rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
 
-# Copy core plugin files that always exist
-for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
+for _f in __init__.py plugin.py keymap.xml powercam.png; do
 	cp -f "$SRC_PLUGIN/$_f" "$PLUGIN_DST/$_f" || die "failed to install plugin file: $_f"
 	chmod 644 "$PLUGIN_DST/$_f"
 done
 
-# Conditionally copy plugin.py source (may be absent if removed from repo)
-if [ -f "$SRC_PLUGIN/plugin.py" ]; then
-	cp -f "$SRC_PLUGIN/plugin.py" "$PLUGIN_DST/plugin.py"
-	chmod 644 "$PLUGIN_DST/plugin.py"
-	# Compile plugin.py to plugin.pyc for Python 3
-	python3 -c "import py_compile; py_compile.compile('$PLUGIN_DST/plugin.py', '$PLUGIN_DST/plugin.pyc', doraise=True)" 2>/dev/null || \
-	    python3 - <<'PYEOF'
-import py_compile, os, sys
-try:
-    py_compile.compile('$PLUGIN_DST/plugin.py', '$PLUGIN_DST/plugin.pyc', doraise=True)
-except Exception:
-    if os.path.exists('$PLUGIN_DST/plugin.pyc'):
-        os.remove('$PLUGIN_DST/plugin.pyc')
-PYEOF
-sync
-else
-	# plugin.py not present; ensure plugin.pyc is in place from the repo
-	# (it was downloaded in step 1 alongside __init__.py etc.)
-	if [ ! -f "$PLUGIN_DST/plugin.pyc" ]; then
-		die "plugin.pyc not found — source file plugin.py is required for fresh install"
+# Compile plugin.py into version-matched bytecode on this receiver and remove
+# the source file so only plugin.pyc remains on disk.
+if [ -n "$PYBIN" ]; then
+	if "$PYBIN" -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' \
+		"$PLUGIN_DST/plugin.py" "$PLUGIN_DST/plugin.pyc" 2>/dev/null && [ -s "$PLUGIN_DST/plugin.pyc" ]; then
+		chmod 644 "$PLUGIN_DST/plugin.pyc"
+		rm -f "$PLUGIN_DST/plugin.py"
+		rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
+		say "Compiled plugin.py -> plugin.pyc (Python $PY_VER) and removed plugin.py."
+	else
+		say "Warning: could not compile plugin.py; keeping plugin.py source file."
 	fi
 fi
-sync
 
 sync
 say "PowerCAM installed successfully."
