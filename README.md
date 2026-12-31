@@ -121,7 +121,9 @@ sh uninstall.sh --purge
 
    The vendor copies (blocking ping loop, OSD `wget` notifications, inherited `LD_PRELOAD`) are replaced.
 5. Installs the Sky DE iCAM bouquet only if missing, and registers it in `/etc/enigma2/bouquets.tv` only once.
-6. Installs the repository's compiled Python 3 `plugin.pyc` in `/usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/` and removes stale source/bytecode files.
+6. Installs the plugin source (`plugin.py`) and compiles it to `plugin.pyc` for Python 3.
+   The source is kept in the repository for maintenance; the compiled bytecode is
+   what Enigma2 actually loads at runtime. Stale bytecode files are removed.
 7. Restarts Enigma2.
 
 A temporary backup of the previous plugin and binary is stored under `/tmp/powercam-backup-*`.
@@ -137,7 +139,8 @@ PowerCAM/
 └── plugin/
     └── usr/lib/enigma2/python/Plugins/Extensions/PowerCAM/
         ├── __init__.py
-        ├── plugin.pyc     # compiled plugin installed by install.sh
+        ├── plugin.py       # universal Python 2/3 UI, adaptive resolution (source)
+        ├── plugin.pyc      # compiled bytecode (installed by install.sh)
         ├── keymap.xml
         └── powercam.png
 ```

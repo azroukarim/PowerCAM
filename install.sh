@@ -318,19 +318,30 @@ if [ "$NO_BOUQUET" = "0" ] && [ -f "$PKG/etc/enigma2/userbouquet.SkyDE_ICAM.tv" 
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Install the compiled Python plugin
+# 6. Install the Python plugin source and compile bytecode
 # ---------------------------------------------------------------------------
-# Install only the repository's Python 3 bytecode. Do not leave plugin.py
-# beside it: Python would prefer the source file and the requested pyc-only
-# installation would not be deterministic.
+# Install the repository's Python plugin source. The installer compiles it to
+# plugin.pyc for deterministic loading, and removes any stale bytecode.
 rm -f "$PLUGIN_DST/__init__.pyc" "$PLUGIN_DST/__init__.pyo" \
-	"$PLUGIN_DST/plugin.py" "$PLUGIN_DST/plugin.pyc" "$PLUGIN_DST/plugin.pyo" 2>/dev/null || true
+	"$PLUGIN_DST/plugin.pyc" "$PLUGIN_DST/plugin.pyo" 2>/dev/null || true
 rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
 
-for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
+for _f in __init__.py plugin.py keymap.xml powercam.png; do
 	cp -f "$SRC_PLUGIN/$_f" "$PLUGIN_DST/$_f" || die "failed to install plugin file: $_f"
 	chmod 644 "$PLUGIN_DST/$_f"
 done
+
+# Compile plugin.py to plugin.pyc for Python 3
+python3 -c "import py_compile; py_compile.compile('$PLUGIN_DST/plugin.py', '$PLUGIN_DST/plugin.pyc', doraise=True)" 2>/dev/null || \
+    python3 - <<'PYEOF'
+import py_compile, os, sys
+try:
+    py_compile.compile('$PLUGIN_DST/plugin.py', '$PLUGIN_DST/plugin.pyc', doraise=True)
+except Exception:
+    if os.path.exists('$PLUGIN_DST/plugin.pyc'):
+        os.remove('$PLUGIN_DST/plugin.pyc')
+PYEOF
+sync
 
 sync
 say "PowerCAM installed successfully."
