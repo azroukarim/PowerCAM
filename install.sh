@@ -190,6 +190,21 @@ for _f in __init__.py plugin.py keymap.xml powercam.png; do
 done
 
 # ---------------------------------------------------------------------------
+# 1b. Obtain the hardened init/cam script (repository version, not vendor)
+# ---------------------------------------------------------------------------
+INIT_SCRIPT=""
+if [ -f "$SELF_DIR/files/softcam.PowerCAM" ]; then
+	INIT_SCRIPT="$SELF_DIR/files/softcam.PowerCAM"
+	say "Using local hardened init script."
+else
+	INIT_SCRIPT="$TMP_DIR/softcam.PowerCAM"
+	say "Downloading hardened init script from GitHub..."
+	fetch "$REPO_RAW/files/softcam.PowerCAM" "$INIT_SCRIPT" || \
+		die "failed to download files/softcam.PowerCAM (set POWERCAM_REPO_RAW or run from a cloned repository)"
+fi
+[ -s "$INIT_SCRIPT" ] || die "missing init script source: files/softcam.PowerCAM"
+
+# ---------------------------------------------------------------------------
 # 2. Obtain official architecture binaries (vendor cache or files.powercam.me)
 # ---------------------------------------------------------------------------
 TARBALL_NAME="powercam_v2-icam-${TARGET}_py3.tar.gz"
@@ -266,9 +281,13 @@ install_script() {
 		chmod "$_mode" "$_dst"
 	fi
 }
-install_script "$PKG/etc/init.d/softcam.PowerCAM" /etc/init.d/softcam.PowerCAM 755
-install_script "$PKG/usr/camscript/Ncam_PowerCAM.sh" /usr/camscript/Ncam_PowerCAM.sh 755
-install_script "$PKG/usr/script/PowerCAM_cam.sh" /usr/script/PowerCAM_cam.sh 755
+# Always install the hardened init/cam script. The copies inside the
+# official archive block on ping/OSD wget calls and inherit LD_PRELOAD from
+# HD Satelit's hds-cam-tranzitie, which makes PowerCAM hang before it
+# detaches and get killed by HdsModuleAcces after its startup timeout.
+install_script "$INIT_SCRIPT" /etc/init.d/softcam.PowerCAM 755
+install_script "$INIT_SCRIPT" /usr/camscript/Ncam_PowerCAM.sh 755
+install_script "$INIT_SCRIPT" /usr/script/PowerCAM_cam.sh 755
 
 # ---------------------------------------------------------------------------
 # 5. Install bouquet (without clobbering existing user bouquets)
