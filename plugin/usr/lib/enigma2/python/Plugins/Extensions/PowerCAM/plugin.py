@@ -45,7 +45,7 @@ def _read_expire_info(path=EXPIRE_FILE):
     mac = ""
     match = re.search(r"MAC_ID_is\s*:\s*([0-9A-Fa-f:]{6,17})", data)
     if match:
-        mac = match.group(1).replace(":", "").lower()
+        mac = match.group(1).replace(":", "").upper()
 
     return expire_date, mac
 
@@ -212,7 +212,7 @@ class ActivEScreenMain(Screen):
                 pass
 
         if mac_address:
-            mac_address = mac_address.replace(":", "").lower()
+            mac_address = mac_address.replace(":", "").upper()
         return mac_address or "Unknown"
 
     def green(self):
