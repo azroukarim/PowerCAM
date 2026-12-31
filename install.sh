@@ -329,7 +329,7 @@ rm -f "$PLUGIN_DST/__init__.pyc" "$PLUGIN_DST/__init__.pyo" \
 rm -rf "$PLUGIN_DST/__pycache__" 2>/dev/null || true
 
 # Copy core plugin files that always exist
-for _f in __init__.py keymap.xml powercam.png; do
+for _f in __init__.py plugin.pyc keymap.xml powercam.png; do
 	cp -f "$SRC_PLUGIN/$_f" "$PLUGIN_DST/$_f" || die "failed to install plugin file: $_f"
 	chmod 644 "$PLUGIN_DST/$_f"
 done
