@@ -87,7 +87,7 @@ def _build_skin():
     # Scale the window, fonts and buttons to the box's actual UI resolution
     # so the plugin looks balanced on 576p, 720p, 1080p and 2160p desktops.
     win_w = max(420, int(desktop_w * 0.66))
-    win_h = max(260, int(desktop_h * 0.52))
+    win_h = max(280, int(desktop_h * 0.56))
     margin_x = max(16, int(win_w * 0.045))
     margin_y = max(12, int(win_h * 0.055))
     inner_w = max(240, win_w - (2 * margin_x))
@@ -111,7 +111,7 @@ def _build_skin():
 
     body_y = sep_top_y + sep_h + max(8, int(win_h * 0.03))
     body_h = max(80, sep_bot_y - body_y - max(8, int(win_h * 0.03)))
-    body_font = max(18, int(desktop_h * 0.038))
+    body_font = max(16, int(desktop_h * 0.036))
 
     return """
         <screen position="center,center" size="%d,%d" title="" flags="wfNoBorder" backgroundColor="#161b26">
@@ -162,7 +162,8 @@ class ActivEScreenMain(Screen):
         mac_address = file_mac or self.get_mac_address()
         expiry_value = expire_date if expire_date else "Unknown"
         self["mac"].setText(
-            "Your STB ID: %s\n\nSubscription Expires: %s" % (mac_address, expiry_value)
+            "Your STB ID: %s\n\nSubscription Expires: %s\n\nDeveloped by karimSATPRO"
+            % (mac_address, expiry_value)
         )
 
     def get_mac_address(self):
